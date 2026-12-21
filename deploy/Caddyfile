@@ -1,0 +1,7 @@
+# Caddy runs on the VPS host. The application is bound to loopback by Compose.
+smotrikadr.ru {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8080 {
+        header_up X-Forwarded-For {remote_host}
+    }
+}

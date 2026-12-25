@@ -23,9 +23,9 @@ class SQLiteRepository {
   return this.transaction(()=>{const row=this.db.prepare('SELECT * FROM email_codes WHERE email=?').get(email);if(!row||row.expires_at<=now||row.attempts>=5)return null;
    const actual=crypto.scryptSync(code,row.salt,32);if(!crypto.timingSafeEqual(actual,Buffer.from(row.code_hash,'hex'))){this.db.prepare('UPDATE email_codes SET attempts=attempts+1 WHERE email=?').run(email);return null}
    this.db.prepare('DELETE FROM email_codes WHERE email=?').run(email);
-   this.db.prepare('INSERT INTO users VALUES (?,?,?) ON CONFLICT(email) DO NOTHING').run(crypto.randomUUID(),email,now);
+   const inserted=this.db.prepare('INSERT INTO users VALUES (?,?,?) ON CONFLICT(email) DO NOTHING').run(crypto.randomUUID(),email,now);
    const user=this.db.prepare('SELECT id,email FROM users WHERE email=?').get(email),token=crypto.randomBytes(32).toString('hex');
-   this.db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now);this.db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(token),user.id,now+30*86400000,now);return {user,token};
+   this.db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now);this.db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(token),user.id,now+30*86400000,now);return {user,token,created:inserted.changes===1};
   });
  }
  session(token,now=Date.now()){if(!/^[a-f0-9]{64}$/.test(token||''))return null;return this.db.prepare('SELECT users.id,users.email FROM sessions JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>?').get(hash(token),now)||null}

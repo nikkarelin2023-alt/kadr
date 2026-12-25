@@ -5,7 +5,10 @@ function emptyListFilters(){return {enabled:false,format:'any',mood:'',genres:[]
 let listFilters=emptyListFilters(),listDraft=emptyListFilters(),listEditorOpen=false;
 function copyFilters(value){return {...value,genres:[...value.genres],era:[...value.era],countries:[...value.countries]}}
 
-function rememberItem(f,kind){state.entries[f.id]=f;const other=kind==='saved'?'watched':'saved';state[other]=state[other].filter(id=>id!==f.id);if(!state[kind].includes(f.id))state[kind].push(f.id);persist()}
+function rememberItem(f,kind){
+ const action=kind==='saved'&&!state.saved.includes(f.id)?globalThis.kadrMetrics?.save(f.id,'search'):null;
+ if(kind==='watched')globalThis.kadrMetrics?.forget(f.id);
+ state.entries[f.id]=f;const other=kind==='saved'?'watched':'saved';state[other]=state[other].filter(id=>id!==f.id);if(!state[kind].includes(f.id))state[kind].push(f.id);persistAction(action)}
 function registerItems(items){items.forEach(f=>{const pos=films.findIndex(x=>x.id===f.id);if(pos<0)films.push(f);else films[pos]=f;if(state.entries[f.id])state.entries[f.id]=f});persist()}
 async function runSearch(more=false){
  const input=app.querySelector('#search-input');if(!more)searchText=input.value.trim();if(!searchText)return;
@@ -38,10 +41,15 @@ function savedScreen(){
  const shown=released.filter(f=>!listFilters.enabled||(CatalogRules.matches(f,listFilters)&&(!listFilters.mood||!state.moodCorrections?.[f.id]?.[listFilters.mood])));
  app.innerHTML=`<div class="eyebrow">Личная коллекция</div><h1>Хочу посмотреть</h1>${listEditorOpen?filterPanel():`<div class="filter-actions"><button id="list-edit" class="primary">${listFilters.enabled?'Изменить фильтр':'Настроить фильтр'}</button>${listFilters.enabled?'<button id="list-reset" class="secondary">Сбросить фильтр</button>':''}</div><p role="status">Показано ${shown.length} из ${released.length} вышедших фильмов и сериалов.${all.length>released.length?' Будущие релизы и карточки с неподтверждённой датой скрыты, но сохранены.':''}</p>${shown.length?'<div class="grid saved-grid">'+shown.map(f=>card(f,true)).join('')+'</div>':'<div class="empty"><h2>'+(!all.length?'Список пока пуст':'Нет совпадений')+'</h2><p>'+(!all.length?'Сохрани фильм из подборки или поиска.':'Измени параметры или сбрось фильтр, чтобы увидеть весь доступный список.')+'</p></div>'}` }`;
  if(listEditorOpen){bindListEditor();return}bindSavedDetails();app.querySelector('#list-edit').onclick=openListEditor;app.querySelector('#list-reset')?.addEventListener('click',resetListFilters);
- app.querySelectorAll('[data-watched]').forEach(b=>b.onclick=()=>{const f=films.find(f=>f.id===Number(b.dataset.watched));rememberItem(f,'watched');render()});app.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{state.saved=state.saved.filter(id=>id!==Number(b.dataset.remove));persist();render()});
+ app.querySelectorAll('[data-watched]').forEach(b=>b.onclick=()=>{const f=films.find(f=>f.id===Number(b.dataset.watched));rememberItem(f,'watched');render()});app.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{globalThis.kadrMetrics?.forget(Number(b.dataset.remove));state.saved=state.saved.filter(id=>id!==Number(b.dataset.remove));persist();render()});
 }
 
-render=function(){if(page==='search')return searchScreen();if(page==='saved'){savedScreen();hydrateSaved();return}discoveryRender()};
+render=function(){
+ if(page==='search')searchScreen();
+ else if(page==='saved'){savedScreen();hydrateSaved()}
+ else discoveryRender();
+ globalThis.kadrMetrics?.screen();
+};
 render();
 
 

@@ -27,7 +27,7 @@ function createAccountHandler({repository,sendCode=Mail.sendCode,env=process.env
     if(!db.limit('verify:'+address(req),15,300000)){reply(res,429,{error:'Слишком много попыток. Подожди несколько минут.'});return true}
     const data=await body(req),email=String(data.email||'').trim().toLowerCase(),code=String(data.code||'');if(!/^\d{6}$/.test(code)){reply(res,400,{error:'Введи шестизначный код из письма'});return true}
     const result=db.verifyCode(email,code);if(!result){reply(res,400,{error:'Код неверный или истёк. Запроси новый.'});return true}
-    reply(res,200,{user:result.user},{'Set-Cookie':cookie(result.token)});return true;
+    reply(res,200,{user:result.user,created:result.created},{'Set-Cookie':cookie(result.token)});return true;
    }
    if(url.pathname==='/api/auth/logout'&&req.method==='POST'){db.logout(sid(req));reply(res,200,{ok:true},{'Set-Cookie':cookie('')});return true}
    const user=db.session(sid(req));

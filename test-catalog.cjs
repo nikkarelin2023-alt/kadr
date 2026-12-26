@@ -26,9 +26,20 @@ assert.equal(Rules.effective(p,4).mood,'');
 const urls=buildQueries(new URLSearchParams({format:'movie',mood:'laugh',era:'zero,new'}));
 assert.equal(urls.length,2);assert.equal(new URL(urls[0].url).searchParams.get('with_genres'),'35');
 assert.equal(new URL(urls[0].url).searchParams.get('primary_release_date.lte'),'2009-12-31');
+for(const mood of Object.keys(Rules.moods)){
+ const q=new URL(buildQueries(new URLSearchParams({format:'movie',mood}))[0].url).searchParams;
+ assert.equal(q.get('with_genres'),Rules.moods[mood].include.join('|'));
+}
+const neutralQuery=new URL(buildQueries(new URLSearchParams({format:'movie',genres:'drama',exclude:'horror',countries:'RU',rating:'7',ratingEnabled:'1'}))[0].url).searchParams;
+assert.equal(neutralQuery.get('with_genres'),'18');
+assert.equal(neutralQuery.get('without_genres'),'27');
+assert.equal(neutralQuery.get('with_origin_country'),'RU');
+assert.equal(neutralQuery.get('vote_average.gte'),'7');
 const el={classList:{toggle(){},remove(){}},querySelector(){return el},querySelectorAll(){return []},addEventListener(){},append(){}};
-const c=vm.createContext({document:{querySelector(){return el},querySelectorAll(){return []},body:el},localStorage:{getItem(){return null},setItem(){}},location:{protocol:'file:'},console,queueMicrotask,URLSearchParams,CatalogRules:Rules});
+const c=vm.createContext({document:{querySelector(){return el},querySelectorAll(){return []},body:el},localStorage:{getItem(){return null},setItem(){}},location:{protocol:'file:'},console,queueMicrotask,URL,URLSearchParams,CatalogRules:Rules});
 for(const file of ['app.js','discovery.js','collection.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+assert.equal(vm.runInContext('mood',c),'');
+assert.match(vm.runInContext('step=1;quiz();app.innerHTML',c),/aria-pressed="true" data-key="mood" data-value="">Без предпочтений/);
 vm.runInContext(`render=()=>{};toast=()=>{};started=true;queue=[];index=0;generation=1;hasMore=true;relaxation=0;nextPage=1;prefs.genres=['comedy'];prefs.era=['zero'];prefs.ratingEnabled=true;prefs.rating=7;mood='laugh';format='movie';calls=[];fetch=async url=>{calls.push(new URLSearchParams(url.split('?')[1]));return {ok:true,json:async()=>({items:[{id:55,media_type:'movie',title:'Drama',overview:'',genres:[{id:18,name:'драма'}],release_date:'2015-01-01',vote_count:200,vote_average:6}],hasMore:false})}};`,c);
 (async()=>{
  await vm.runInContext('fetchNext()',c);for(let i=0;i<30;i++)await Promise.resolve();
@@ -37,12 +48,21 @@ vm.runInContext(`render=()=>{};toast=()=>{};started=true;queue=[];index=0;genera
  assert.equal(vm.runInContext("calls[1].get('ratingEnabled')",c),'0');
  assert.equal(vm.runInContext("calls[2].get('genres')",c),'');
  assert.equal(vm.runInContext("calls[3].get('era')",c),'');
- assert.equal(vm.runInContext("calls[4].get('mood')",c),'');
+ assert.equal(vm.runInContext("calls[4].get('mood')",c),null);
  assert.equal(vm.runInContext('queue.length',c),1);assert.equal(vm.runInContext('queue[0].relaxation',c),4);
  vm.runInContext(`rememberItem(queue[0],'saved');rememberItem(queue[0],'saved');`,c);
  assert.equal(vm.runInContext('state.saved.length',c),1);
  vm.runInContext(`rememberItem(queue[0],'watched')`,c);assert.equal(vm.runInContext('state.saved.length',c),0);assert.equal(vm.runInContext('state.watched.length',c),1);
  vm.runInContext(`mood='think';state.moodCorrections={[queue[0].id]:{think:true}}`,c);assert.equal(vm.runInContext('moodMatch(queue[0])',c),false);assert(vm.runInContext('card(queue[0]).includes("Отменить отметку")',c));
  vm.runInContext(`openListEditor();listDraft.countries=['RU'];listDraft.rating=8`,c);assert.equal(vm.runInContext('listFilters.countries.length',c),0);vm.runInContext('applyListFilters()',c);assert.equal(vm.runInContext('listFilters.countries[0]',c),'RU');assert.equal(vm.runInContext('listEditorOpen',c),false);vm.runInContext(`openListEditor();listDraft.countries.push('US')`,c);assert.equal(vm.runInContext('listFilters.countries.length',c),1);vm.runInContext('resetListFilters()',c);assert.equal(vm.runInContext('listFilters.enabled',c),false);assert.equal(vm.runInContext('listFilters.countries.length',c),0);
+ vm.runInContext(`mood='';state.saved=[];state.watched=[];state.moodCorrections={100000055:{think:true}};queue=[];calls=[];index=0;generation++;hasMore=true;relaxation=0;nextPage=1;prefs.genres=Object.keys(genreChoices);prefs.era=[];prefs.ratingEnabled=false;fetch=async url=>{calls.push(new URL(url,'http://localhost').searchParams);return {ok:true,json:async()=>({items:[{id:55,media_type:'movie',title:'Drama',overview:'',genres:[{id:18,name:'драма'}],release_date:'2015-01-01'},{id:56,media_type:'movie',title:'Comedy',overview:'',genres:[{id:35,name:'комедия'}],release_date:'2015-01-01'}],hasMore:false})}};`,c);
+ await vm.runInContext('fetchNext()',c);for(let i=0;i<30;i++)await Promise.resolve();
+ assert.equal(vm.runInContext('calls.length',c),4);
+ assert(vm.runInContext("calls.every(q=>!q.has('mood'))",c));
+ assert.equal(vm.runInContext("queue.map(f=>f.id).join(',')",c),'100000055,100000056');
+ assert.match(vm.runInContext('summaryText()',c),/Без предпочтений/);
+ assert.doesNotMatch(vm.runInContext('card(queue[0])',c),/data-mood-feedback|class="reason"/);
+ assert.equal(vm.runInContext("mood='think';moodMatch(queue[0])",c),false);
+ assert.match(vm.runInContext('card(queue[0])',c),/Отменить отметку/);
  console.log('Passed: draft/apply/reset and released dates; intersecting filters, disjoint periods, relaxation order, search saves, mood corrections, initial UI render');
 })().catch(e=>{console.error(e);process.exitCode=1});

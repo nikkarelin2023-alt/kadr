@@ -48,6 +48,7 @@ render=function(){
  if(page==='search')searchScreen();
  else if(page==='saved'){savedScreen();hydrateSaved()}
  else discoveryRender();
+ document.querySelectorAll('[data-page]').forEach(button=>button.setAttribute?.('aria-current',button.dataset.page===page?'page':'false'));
  globalThis.kadrMetrics?.screen();
 };
 render();
@@ -55,4 +56,4 @@ render();
 
 async function hydrateSaved(){const outdated=state.saved.map(id=>films.find(f=>f.id===id)).filter(f=>f?.tmdb&&(!f.genreIds||!f.countryCodes||!f.releaseDate)&&!hydrationAttempted.has(f.id));for(const f of outdated){hydrationAttempted.add(f.id);try{const response=await fetch('/api/search?'+new URLSearchParams({id:String(f.id-(f.type==='series'?200000000:100000000)),type:f.type==='series'?'tv':'movie'}));if(!response.ok)throw Error();const data=await response.json();registerItems(normalizeTMDB(data.items));if(page==='saved'&&!listEditorOpen)render()}catch{toast('Часть старых карточек не удалось обновить. Фильтры для них могут быть неполными.')}}}
 
-function bindSavedDetails(){app.querySelectorAll('.saved-grid .description-details summary').forEach(summary=>summary.onclick=event=>{event.preventDefault();const id=Number(summary.closest('[data-film-id]').dataset.filmId);const f=films.find(item=>item.id===id);if(!f)return;const dialog=document.createElement('dialog');dialog.className='film-dialog';dialog.innerHTML='<button class="secondary" autofocus>Закрыть ×</button><h2>'+f.title+'</h2><p>'+(f.fullDesc||f.desc)+'</p>'+countryLine(f);document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());dialog.showModal()})}
+function bindSavedDetails(){app.querySelectorAll('.saved-grid .description-details summary').forEach(summary=>summary.onclick=event=>{event.preventDefault();const id=Number(summary.closest('[data-film-id]').dataset.filmId);const f=films.find(item=>item.id===id);if(!f)return;const dialog=document.createElement('dialog');dialog.className='film-dialog';dialog.setAttribute?.('aria-labelledby','film-dialog-title');dialog.innerHTML=closeIcon()+'<h2 id="film-dialog-title">'+f.title+'</h2><p>'+(f.fullDesc||f.desc)+'</p>'+countryLine(f);document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());dialog.showModal()})}
